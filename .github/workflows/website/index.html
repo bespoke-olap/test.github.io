@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- ============================================================
+       EDIT: Update the title and description below
+       ============================================================ -->
+  <title>Bespoke OLAP: Synthesizing Workload-Specific Database Engines</title>
+  <meta name="description" content="Bespoke OLAP automatically synthesizes custom C++ OLAP query engines via LLM agents, achieving up to 11.78× speedup over DuckDB." />
+
+  <style>
+    /* ============================================================
+       COLORS — change these to re-theme the whole page
+       ============================================================ */
+    :root {
+      --accent:      #2563eb;   /* blue — main accent color           */
+      --accent-dark: #1e40af;   /* darker blue for hover states        */
+      --highlight:   #ef4444;   /* red — speedup arrows / highlights   */
+      --bg:          #f8fafc;   /* page background                     */
+      --card-bg:     #ffffff;   /* card / section background           */
+      --text:        #0f172a;   /* primary text                        */
+      --muted:       #64748b;   /* secondary / caption text            */
+      --border:      #e2e8f0;   /* subtle borders                      */
+    }
+
+    /* ---- Reset & base ---- */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    img { max-width: 100%; height: auto; border-radius: 8px; }
+
+    /* ---- Layout helpers ---- */
+    .container { max-width: 900px; margin: 0 auto; padding: 0 24px; }
+    .section    { padding: 64px 0; }
+    .section + .section { border-top: 1px solid var(--border); }
+
+    /* ---- Nav ---- */
+    nav {
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+    }
+    nav .container {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 52px;
+    }
+    .nav-brand { font-weight: 700; font-size: 1rem; color: var(--text); }
+    .nav-links  { display: flex; gap: 24px; font-size: 0.875rem; }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--accent); text-decoration: none; }
+
+    /* ---- Hero ---- */
+    #hero { background: var(--card-bg); padding: 72px 0 56px; }
+    #hero .venue {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-bottom: 16px;
+    }
+    #hero h1 {
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 20px;
+      max-width: 760px;
+    }
+    /* ============================================================
+       EDIT: Update author names and affiliations below
+       ============================================================ */
+    .authors {
+      font-size: 0.95rem;
+      color: var(--muted);
+      margin-bottom: 32px;
+    }
+    .authors strong { color: var(--text); }
+
+    /* ---- Stat pills ---- */
+    .stats {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      margin-bottom: 36px;
+    }
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 24px;
+      text-align: center;
+      min-width: 130px;
+    }
+    .stat .value {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--highlight);
+      line-height: 1;
+    }
+    .stat .label { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+    /* ---- Buttons / links ---- */
+    .link-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 18px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      color: var(--text);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--bg); border-color: var(--accent); text-decoration: none; }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+
+    /* ---- Section headings ---- */
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .section-sub { color: var(--muted); margin-bottom: 32px; font-size: 0.95rem; }
+
+    /* ---- Abstract ---- */
+    #abstract p { max-width: 800px; color: var(--text); }
+
+    /* ---- Results / Leaderboard ---- */
+    .result-img-row {
+      display: flex; flex-wrap: wrap; gap: 24px;
+      justify-content: center;
+      margin-bottom: 40px;
+    }
+    .result-img-row figure {
+      flex: 1 1 300px;
+      text-align: center;
+    }
+    .result-img-row figcaption {
+      font-size: 0.8rem; color: var(--muted); margin-top: 8px;
+    }
+
+    /* Leaderboard table */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    thead th {
+      background: var(--bg);
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--bg); }
+    .badge-best {
+      display: inline-block;
+      background: #dcfce7;
+      color: #16a34a;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .highlight-row { background: #eff6ff; font-weight: 600; }
+    .highlight-row:hover { background: #dbeafe !important; }
+    .speedup-cell { color: var(--highlight); font-weight: 700; }
+
+    /* ---- Pipeline steps ---- */
+    .steps { display: flex; flex-direction: column; gap: 20px; }
+    .step {
+      display: flex; gap: 20px; align-items: flex-start;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+    }
+    .step-num {
+      flex-shrink: 0;
+      width: 36px; height: 36px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 1rem;
+    }
+    .step-body h3 { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+    .step-body p  { font-size: 0.875rem; color: var(--muted); }
+
+    /* ---- Figure / architecture ---- */
+    .figure-block { text-align: center; }
+    .figure-block figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 10px; }
+
+    /* ---- Citation ---- */
+    #citation pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ---- Footer ---- */
+    footer {
+      background: var(--card-bg);
+      border-top: 1px solid var(--border);
+      padding: 28px 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 600px) {
+      nav .nav-links { display: none; }
+      .stats { gap: 10px; }
+      .stat .value { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ================================================================
+     NAV — EDIT: update section names / links as needed
+     ================================================================ -->
+<nav>
+  <div class="container">
+    <span class="nav-brand">Bespoke OLAP</span>
+    <div class="nav-links">
+      <a href="#abstract">Abstract</a>
+      <a href="#results">Results</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#citation">Citation</a>
+    </div>
+  </div>
+</nav>
+
+
+<!-- ================================================================
+     HERO — EDIT: title, authors, venue, links
+     ================================================================ -->
+<section id="hero">
+  <div class="container">
+
+    <!-- EDIT: venue / conference name -->
+    <span class="venue">Research Paper</span>
+
+    <!-- EDIT: paper title -->
+    <h1>Bespoke OLAP: Synthesizing Workload-Specific<br>One-Size-Fits-One Database Engines</h1>
+
+    <!-- EDIT: list your authors here -->
+    <p class="authors">
+      <strong>Author 1</strong>,
+      <strong>Author 2</strong>,
+      <strong>Author 3</strong>
+      &nbsp;·&nbsp; Your Institution
+    </p>
+
+    <!-- ---- Key stats — EDIT: update numbers if they change ---- -->
+    <div class="stats">
+      <div class="stat">
+        <div class="value">11.78×</div>
+        <div class="label">Speedup vs DuckDB<br>(TPC-H SF 20)</div>
+      </div>
+      <div class="stat">
+        <div class="value">9.74×</div>
+        <div class="label">Speedup vs DuckDB<br>(CEB SF 2)</div>
+      </div>
+      <div class="stat">
+        <div class="value">~$10</div>
+        <div class="label">Cost to synthesize<br>one DBMS</div>
+      </div>
+      <div class="stat">
+        <div class="value">∞</div>
+        <div class="label">Workloads supported<br>(any SQL template set)</div>
+      </div>
+    </div>
+
+    <!-- EDIT: update hrefs when you have them -->
+    <div class="link-row">
+      <!-- <a class="btn primary" href="https://arxiv.org/abs/XXXX.XXXXX">📄 Paper</a> -->
+      <a class="btn" href="https://github.com/DataManagementLab/BespokeOLAP_Artifacts">💾 Artifacts</a>
+      <a class="btn" href="https://wandb.ai/jwehrstein/BespokeOLAP">📊 W&amp;B Runs</a>
+      <a class="btn" href="https://github.com/DataManagementLab/bespoke_olap">🔧 Code (private)</a>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- ================================================================
+     ABSTRACT — EDIT: paste your abstract here
+     ================================================================ -->
+<section id="abstract" class="section">
+  <div class="container">
+    <h2>Abstract</h2>
+    <p class="section-sub">What Bespoke OLAP does, in one paragraph.</p>
+    <p>
+      <!-- EDIT: replace with your actual abstract -->
+      We present <strong>Bespoke OLAP</strong>, a system that automatically synthesizes
+      workload-specific C++ OLAP query engines using a Large Language Model (LLM) agent.
+      Given a workload specification (a set of SQL query templates) and an underlying
+      Parquet dataset, the Bespoke agent designs a custom storage layout, generates a
+      complete C++ implementation, and iteratively optimizes it through a closed-loop
+      feedback cycle that compiles, runs, and validates the engine against a DuckDB
+      reference—all without human intervention.
+      Bespoke-generated engines achieve up to <strong>11.78× speedup</strong> over DuckDB
+      on TPC-H (SF 20) and <strong>9.74× speedup</strong> on the CEB/IMDB benchmark (SF 2),
+      at a synthesis cost of roughly $10 per engine, demonstrating that
+      one-size-fits-one database engines are now practically attainable.
+    </p>
+  </div>
+</section>
+
+
+<!-- ================================================================
+     RESULTS — EDIT: update table rows with your numbers
+     ================================================================ -->
+<section id="results" class="section">
+  <div class="container">
+    <h2>Performance Results</h2>
+    <p class="section-sub">
+      Total end-to-end query runtime across all workload queries.
+      Lower runtime (higher speedup) is better.
+    </p>
+
+    <!-- Speedup chart image -->
+    <div class="result-img-row">
+      <figure>
+        <img src="assets/speedups.jpg" alt="Bar chart showing 11.78× speedup on TPC-H and 9.74× on CEB" />
+        <figcaption>
+          Total runtime comparison: Bespoke vs. DuckDB baseline.
+          Left: TPC-H (SF 20). Right: CEB / IMDB (SF 2).
+        </figcaption>
+      </figure>
+    </div>
+
+    <!-- ============================================================
+         Leaderboard table
+         EDIT: add / remove rows, update numbers as you get more data
+         ============================================================ -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>System</th>
+            <th>Benchmark</th>
+            <th>Scale Factor</th>
+            <th>Total Runtime (s)</th>
+            <th>Speedup vs DuckDB</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+
+          <!-- TPC-H group -->
+          <tr>
+            <td>DuckDB</td>
+            <td>TPC-H</td>
+            <td>SF 20</td>
+            <td>54.4 s</td>
+            <td>1.00× (baseline)</td>
+            <td>Single-threaded</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>
+              Bespoke OLAP <span class="badge-best">Best</span>
+            </td>
+            <td>TPC-H</td>
+            <td>SF 20</td>
+            <td>4.6 s</td>
+            <td class="speedup-cell">11.78×</td>
+            <td>LLM-synthesized C++</td>
+          </tr>
+
+          <!-- CEB group -->
+          <tr>
+            <td>DuckDB</td>
+            <td>CEB (IMDB)</td>
+            <td>SF 2</td>
+            <td>22.1 s</td>
+            <td>1.00× (baseline)</td>
+            <td>Single-threaded</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>
+              Bespoke OLAP <span class="badge-best">Best</span>
+            </td>
+            <td>CEB (IMDB)</td>
+            <td>SF 2</td>
+            <td>2.3 s</td>
+            <td class="speedup-cell">9.74×</td>
+            <td>LLM-synthesized C++</td>
+          </tr>
+
+          <!-- EDIT: add more rows here, e.g. ClickHouse, Umbra comparisons -->
+          <!-- Example:
+          <tr>
+            <td>ClickHouse</td>
+            <td>TPC-H</td>
+            <td>SF 20</td>
+            <td>XX.X s</td>
+            <td>X.XX×</td>
+            <td></td>
+          </tr>
+          -->
+
+        </tbody>
+      </table>
+    </div><!-- /table-wrap -->
+  </div>
+</section>
+
+
+<!-- ================================================================
+     PIPELINE — EDIT: update step descriptions
+     ================================================================ -->
+<section id="pipeline" class="section">
+  <div class="container">
+    <h2>How It Works</h2>
+    <p class="section-sub">
+      A fully automated 3-stage pipeline from workload specification to
+      a validated, optimized C++ engine.
+    </p>
+    <div class="steps">
+
+      <!-- EDIT: change step titles / descriptions as needed -->
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h3>Storage Plan Generation</h3>
+          <p>
+            The LLM agent analyzes the SQL query templates and the schema, then designs
+            a custom storage layout — choosing column encodings, sort orders, and
+            materialized join artifacts — tailored to the specific access patterns of
+            the target workload.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h3>Base Implementation</h3>
+          <p>
+            From the storage plan, the agent generates a complete C++ engine:
+            a <em>loader</em> (Parquet → raw layout), a <em>builder</em>
+            (raw layout → bespoke database), and query <em>executors</em> for each
+            SQL template. All code is compiled and validated for correctness against
+            DuckDB reference results.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h3>Optimization Loop</h3>
+          <p>
+            The agent enters an iterative loop: profile → identify bottleneck →
+            apply patch → compile (hot-reload) → re-run → check speedup.
+            The loop continues until the speedup converges or a turn budget is
+            exhausted. Each state is snapshotted in git for full reproducibility.
+          </p>
+        </div>
+      </div>
+
+    </div><!-- /steps -->
+  </div>
+</section>
+
+
+<!-- ================================================================
+     ARCHITECTURE FIGURE — EDIT: swap image / caption
+     ================================================================ -->
+<section id="architecture" class="section">
+  <div class="container">
+    <h2>System Architecture</h2>
+    <p class="section-sub">
+      End-to-end pipeline from workload specification to a verified, benchmark-ready engine.
+    </p>
+    <figure class="figure-block">
+      <img
+        src="assets/bespoke_olap.jpg"
+        alt="Bespoke OLAP pipeline overview: workload spec → code synthesis → live-patch DBMS → verification"
+      />
+      <figcaption>
+        <!-- EDIT: update figure caption -->
+        The Bespoke OLAP pipeline.
+        (1) The agent receives a workload specification and dataset schema.
+        (2) It synthesizes a storage layout and C++ engine via continuous patching and incremental compilation.
+        (3) The engine is assembled with hot-reload support.
+        (4) Correctness is continuously verified against random query instantiations at multiple scale factors.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+
+<!-- ================================================================
+     CITATION — EDIT: fill in bibtex when the paper is published
+     ================================================================ -->
+<section id="citation" class="section">
+  <div class="container">
+    <h2>Citation</h2>
+    <p class="section-sub">If you use Bespoke OLAP in your research, please cite:</p>
+    <!-- EDIT: fill in author list, year, venue, doi -->
+    <pre>@inproceedings{bespokeolap2025,
+  title     = {Bespoke OLAP: Synthesizing Workload-Specific One-Size-Fits-One Database Engines},
+  author    = {Author 1 and Author 2 and Author 3},
+  booktitle = {TODO: conference / journal name},
+  year      = {2025},
+  url       = {https://TODO}
+}</pre>
+  </div>
+</section>
+
+
+<!-- ================================================================
+     FOOTER — EDIT: affiliation / contact
+     ================================================================ -->
+<footer>
+  <div class="container">
+    <!-- EDIT: update affiliation and contact email -->
+    <p>
+      Your Institution &nbsp;·&nbsp;
+      <a href="mailto:your.email@example.com">Contact</a> &nbsp;·&nbsp;
+      <a href="https://github.com/DataManagementLab/BespokeOLAP_Artifacts">GitHub</a>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>
